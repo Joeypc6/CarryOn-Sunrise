@@ -274,6 +274,23 @@ impl Settings {
         }
     }
 
+    /// The whitelist and the switches. A listener's allow skips both, a script only the switches.
+    pub fn permits_block(
+        &self,
+        block: &BlockCase,
+        lists: &Lists,
+        in_tag: &dyn Fn(&str) -> bool,
+    ) -> bool {
+        // With the whitelist off, `permitted` is the deny list, so a forced block still answers to it.
+        permitted(
+            block.name,
+            self.whitelist_blocks && !block.forced,
+            &lists.allowed_blocks,
+            &lists.forbidden_tiles,
+            in_tag,
+        ) && (block.forced || block.scripted || self.picks_up_block(block.has_block_entity))
+    }
+
     /// Whether an entity may be picked up. `forced` is a listener's or script's allow.
     pub fn picks_up_entity(&self, entity: &EntityCase) -> bool {
         if entity.denied {
@@ -329,6 +346,17 @@ pub struct EntityCase {
     /// Owned the vanilla way: it has an `Owner`, or is a `Tame` mount.
     pub tamed: bool,
     pub creative: bool,
+}
+
+/// What is known about the block a player wants to pick up.
+#[derive(Clone, Copy, Debug)]
+pub struct BlockCase<'a> {
+    pub name: &'a str,
+    pub has_block_entity: bool,
+    /// A listener's allow.
+    pub forced: bool,
+    /// A pickup script that skips checks.
+    pub scripted: bool,
 }
 
 /// The lists, as the config files held them when last read.
@@ -422,13 +450,46 @@ impl Lists {
             "Properties a placed block recomputes instead of keeping, as modid:block[property,property].",
         );
         Lists {
-            forbidden_tiles: load(dir, "forbidden_blocks.txt", crate::FORBIDDEN_TILES, "Blocks that can't be picked up."),
-            forbidden_entities: load(dir, "forbidden_entities.txt", crate::FORBIDDEN_ENTITIES, "Entities that can never be picked up, whatever else allows them."),
-            forbidden_stacking: load(dir, "forbidden_stacking.txt", crate::FORBIDDEN_STACKING, "Entities that can't have others stacked on them."),
-            allowed_blocks: load(dir, "allowed_blocks.txt", &[], "Blocks that can be picked up (use_whitelist_blocks must be on)."),
-            allowed_entities: load(dir, "allowed_entities.txt", &[], "Entities that can be picked up even when their category is off (the only ones, with use_whitelist_entities)."),
-            allowed_stacking: load(dir, "allowed_stacking.txt", &[], "Entities that can have others stacked on them (use_whitelist_stacking must be on)."),
-            placement_exceptions: exceptions.iter().filter_map(|l| parse_exception(l)).collect(),
+            forbidden_tiles: load(
+                dir,
+                "forbidden_blocks.txt",
+                crate::FORBIDDEN_TILES,
+                "Blocks that can't be picked up.",
+            ),
+            forbidden_entities: load(
+                dir,
+                "forbidden_entities.txt",
+                crate::FORBIDDEN_ENTITIES,
+                "Entities that can never be picked up, whatever else allows them.",
+            ),
+            forbidden_stacking: load(
+                dir,
+                "forbidden_stacking.txt",
+                crate::FORBIDDEN_STACKING,
+                "Entities that can't have others stacked on them.",
+            ),
+            allowed_blocks: load(
+                dir,
+                "allowed_blocks.txt",
+                &[],
+                "Blocks that can be picked up (use_whitelist_blocks must be on).",
+            ),
+            allowed_entities: load(
+                dir,
+                "allowed_entities.txt",
+                &[],
+                "Entities that can be picked up even when their category is off (the only ones, with use_whitelist_entities).",
+            ),
+            allowed_stacking: load(
+                dir,
+                "allowed_stacking.txt",
+                &[],
+                "Entities that can have others stacked on them (use_whitelist_stacking must be on).",
+            ),
+            placement_exceptions: exceptions
+                .iter()
+                .filter_map(|l| parse_exception(l))
+                .collect(),
         }
     }
 
@@ -751,8 +812,14 @@ mod tests {
     fn spawn_categories_map_to_switches() {
         let of = |kind, spawn| Category::of(kind, Some(spawn));
         assert_eq!(of("minecraft:cow", MobCategory::Creature), Category::Animal);
-        assert_eq!(of("minecraft:cod", MobCategory::WaterAmbient), Category::Animal);
-        assert_eq!(of("minecraft:zombie", MobCategory::Monster), Category::Hostile);
+        assert_eq!(
+            of("minecraft:cod", MobCategory::WaterAmbient),
+            Category::Animal
+        );
+        assert_eq!(
+            of("minecraft:zombie", MobCategory::Monster),
+            Category::Hostile
+        );
         assert_eq!(of("minecraft:villager", MobCategory::Misc), Category::Other);
         let trader = of("minecraft:wandering_trader", MobCategory::Creature);
         assert_eq!(trader, Category::Other);

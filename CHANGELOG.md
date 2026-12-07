@@ -6,7 +6,7 @@ Carry On for Sunrise is now maintained by Joeypc6, after arismoko. Built for Sun
 
 ### Added
 
-- Events for other mods in `carryon::api`: `EntityPickupEvent` (refuse a pickup, or allow it), `EntityCaptureEvent` and `EntityReleasedEvent`.
+- Events for other mods in `carryon::api`: `BlockPickupEvent` and `EntityPickupEvent` (refuse a pickup, or allow it), `BlockCaptureEvent`, `EntityCaptureEvent`, `BlockReleasedEvent` and `EntityReleasedEvent`.
 - Pickup settings for what a server allows: block entities, plain blocks, animals (all, tamed only, none), hostile mobs and other mobs. The defaults behave as 0.5.7 did.
 - `/carryon reload` (operators) rereads the settings and lists without a restart.
 

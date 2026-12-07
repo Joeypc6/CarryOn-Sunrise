@@ -41,8 +41,11 @@ After editing a list or a settings file (`sunrise-mods/.sunrise-mod-data/carryon
 
 ## For other mods
 
-Server-side events in `carryon::api`, for entities only (not blocks). With no listener nothing changes. A mod depends on them with `carryon = { version = "^0.6", optional = true }` in its `sunrise-mod.toml`.
+Server-side events in `carryon::api`. With no listener nothing changes. A mod depends on them with `carryon = { version = "^0.6", optional = true }` in its `sunrise-mod.toml`.
 
+- `BlockPickupEvent` (`carryon:block_pickup`): a player may be about to pick up a block. Cancel it to refuse, or set `allow` to skip the whitelist, the block switches and the need for a block entity (the forbidden list, reach, unbreakable and locked blocks and halves of tall blocks still apply). It is posted at the click and again at the pickup, so only decide here.
+- `BlockCaptureEvent` (`carryon:block_capture`): the pickup is going ahead and the block's data is not saved yet, so changes made now travel with it.
+- `BlockReleasedEvent` (`carryon:block_released`): the block left the player's arms: `Placed`, `Dropped` (death, a hit, `/carryon place`) or `Discarded` (`/carryon clear`, or a drop that could not set it down).
 - `EntityPickupEvent` (`carryon:entity_pickup`): a player may be about to pick up a mob. Cancel it to refuse, or set `allow` to skip the category switches and the whitelist (the deny list, reach, size and pet ownership still apply). It is posted at the click and again at the pickup, so only decide here.
 - `EntityCaptureEvent` (`carryon:entity_capture`): the pickup is going ahead and the mob's data is not saved yet, so changes made now travel with it.
 - `EntityReleasedEvent` (`carryon:entity_released`): the mob left the player's arms: `Placed` on a block, `Stacked` on a mob, `Dropped` (death, a hit, `/carryon place`) or `Discarded` (`/carryon clear`, or a drop that could not summon it).

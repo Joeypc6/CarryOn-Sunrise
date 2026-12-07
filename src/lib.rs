@@ -34,7 +34,7 @@
 //! not applied), Game Stages pickup conditions (without Game Stages the original passes them all), the model
 //! overrides.
 //!
-//! Other mods follow entity pickups and releases through the events in `api`.
+//! Other mods follow block and entity pickups and releases through the events in `api`.
 
 pub mod api;
 mod config;
@@ -54,15 +54,15 @@ use mod_api::{
     HudMode, HumanoidPart, IPayloadContext, IPayloadHandler, Identifier, InteractionResult,
     ItemDisplayContext, ItemKey, ItemStack, KeyRegistration, LeftClickBlockEvent, LivingDeathEvent,
     LivingIncomingDamageEvent, LivingModelPosedEvent, LivingRef, LoopContext, MainHand,
-    MouseScrollingEvent, PartPose, PayloadBytes, PayloadHandleError, PayloadId,
-    PlacementContext, PlacementSource, PlayerRef, PlayerSwitchHotbarSlotPreEvent,
-    RegisterCommandsEvent, Registrar, RegistrationContext, ReloadContext, RemovalReason,
-    RenderGuiPostEvent, RenderHandEvent, RenderPlayerPostEvent, RightClickBlockEvent, ServerHost,
-    ServerTickEvent, ServerTickPhase, SoundSource, Tag, Text,
+    MouseScrollingEvent, PartPose, PayloadBytes, PayloadHandleError, PayloadId, PlacementContext,
+    PlacementSource, PlayerRef, PlayerSwitchHotbarSlotPreEvent, RegisterCommandsEvent, Registrar,
+    RegistrationContext, ReloadContext, RemovalReason, RenderGuiPostEvent, RenderHandEvent,
+    RenderPlayerPostEvent, RightClickBlockEvent, ServerHost, ServerTickEvent, ServerTickPhase,
+    SoundSource, Tag, Text,
 };
 
 use api::Release;
-use config::{Category, EntityCase, Lists, Settings, listed, permitted};
+use config::{BlockCase, Category, EntityCase, Lists, Settings, listed, permitted};
 
 const CHANNEL: &str = "carryon:carried";
 const KEY_CHANNEL: &str = "carryon:key";
@@ -845,6 +845,56 @@ fn entity_kind(host: &dyn Host, e: EntityRef) -> String {
         .unwrap_or_default()
 }
 
+/// A carried block at the free spot nearest `at`: where it went, or `None` when it could not be set.
+fn set_down(
+    host: &mut dyn ServerHost,
+    dim: &str,
+    at: [f64; 3],
+    carry: &Compound,
+) -> Option<[i32; 3]> {
+    let level = host.level(dim)?;
+    let reader: &dyn ServerHost = &*host;
+    let base = at.map(|v| v.floor() as i32);
+    let mut spots = Vec::new();
+    for dx in -15..=15 {
+        for dy in -15..=15 {
+            for dz in -15..=15 {
+                spots.push([base[0] + dx, base[1] + dy, base[2] + dz]);
+            }
+        }
+    }
+    spots.sort_by_key(|p| {
+        (p[0] - base[0]).pow(2) + (p[1] - base[1]).pow(2) + (p[2] - base[2]).pow(2)
+    });
+    let free = spots.into_iter().find(|p| {
+        level
+            .block_state(reader, *p)
+            .and_then(|st| reader.block_states().replaceable(st))
+            == Some(true)
+    });
+    let Some(pos) = free else {
+        eprintln!("[carryon] no free spot near {at:?}");
+        return None;
+    };
+    let carried = get_str(carry, "block").unwrap_or_default();
+    let Some(state) = reader.block_state_id(&carried) else {
+        eprintln!("[carryon] unknown carried state {carried}");
+        return None;
+    };
+    let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
+    let r = level.set_block(host, pos, state, flags);
+    if !matches!(r, Ok(true)) {
+        eprintln!("[carryon] {carried} not set down at {pos:?}: {r:?}");
+        return None;
+    }
+    if let (Some(Tag::Compound(tile)), Some(be)) =
+        (carry.get(&"tile".into()), host.block_entity(level, pos))
+    {
+        let _ = be.replace_data(host, tile.clone());
+    }
+    Some(pos)
+}
+
 impl Mod {
     fn queue(&self, job: Job) {
         lock(&self.jobs).push(job);
@@ -859,6 +909,11 @@ impl Mod {
         pos: [i32; 3],
     ) -> Option<Option<Arc<scripts::Script>>> {
         let level = host.level(dim)?;
+        let block = level
+            .block(&*host, pos)
+            .and_then(|k| k.id(&*host))?
+            .to_owned();
+        let allow = api::ask_block_pickup(host, player.uuid(), dim, pos, &block)?;
         let reader: &dyn ServerHost = &*host;
         let cfg = Settings::read(reader);
         let center = pos.map(|c| f64::from(c) + 0.5);
@@ -872,7 +927,6 @@ impl Mod {
             return None;
         }
         let state = level.block_state(reader, pos)?;
-        let block = level.block(reader, pos).and_then(|k| k.id(reader))?;
         let be = reader.block_entity(level, pos);
         let script = if cfg.use_scripts {
             let data = be.and_then(|be| {
@@ -884,7 +938,7 @@ impl Mod {
             let states = reader.block_states();
             let found = scripts::inspect_block(
                 reader,
-                block,
+                &block,
                 states.destroy_speed(state).unwrap_or(0.0),
                 states.explosion_resistance(state).unwrap_or(0.0),
                 data.as_ref(),
@@ -911,15 +965,13 @@ impl Mod {
                 == Some(true)
         };
         let lists = Lists::get(reader);
-        if block == "minecraft:air"
-            || !permitted(
-                block,
-                cfg.whitelist_blocks,
-                &lists.allowed_blocks,
-                &lists.forbidden_tiles,
-                &in_tag,
-            )
-        {
+        let case = BlockCase {
+            name: &block,
+            has_block_entity: be.is_some(),
+            forced: allow,
+            scripted: overrides,
+        };
+        if block == "minecraft:air" || !cfg.permits_block(&case, &lists, &in_tag) {
             return None;
         }
         // DoorBlock.HALF: the halves of tall blocks stay (a trapdoor's `half` is another property).
@@ -937,9 +989,6 @@ impl Mod {
             && !creative(reader, player)
             && !cfg.pickup_unbreakable
         {
-            return None;
-        }
-        if !overrides && !cfg.picks_up_block(be.is_some()) {
             return None;
         }
         // A locked container stays.
@@ -970,6 +1019,13 @@ impl Mod {
             return;
         };
         let Some(level) = host.level(dim) else { return };
+        if let Some(block) = level
+            .block(&*host, pos)
+            .and_then(|k| k.id(&*host))
+            .map(str::to_owned)
+        {
+            api::block_capture(host, uuid, dim, pos, &block);
+        }
         let reader: &dyn ServerHost = &*host;
         let Some(state) = level.block_state(reader, pos) else {
             return;
@@ -1305,6 +1361,8 @@ impl Mod {
                     }
                 }
                 set_carry(host, uuid, Compound::new());
+                let release = Release::Placed { clicked, face };
+                api::released(host, uuid, &carry, dim, pos.map(f64::from), None, release);
                 if let Some(snd) = sound {
                     sound_at(
                         host,
@@ -1449,46 +1507,11 @@ impl Mod {
     ) {
         match get_str(carry, "type").as_deref() {
             Some("block") => {
-                let Some(level) = host.level(dim) else { return };
-                let reader: &dyn ServerHost = &*host;
-                let base = at.map(|v| v.floor() as i32);
-                let mut spots = Vec::new();
-                for dx in -15..=15 {
-                    for dy in -15..=15 {
-                        for dz in -15..=15 {
-                            spots.push([base[0] + dx, base[1] + dy, base[2] + dz]);
-                        }
-                    }
-                }
-                spots.sort_by_key(|p| {
-                    (p[0] - base[0]).pow(2) + (p[1] - base[1]).pow(2) + (p[2] - base[2]).pow(2)
-                });
-                let free = spots.into_iter().find(|p| {
-                    level
-                        .block_state(reader, *p)
-                        .and_then(|st| reader.block_states().replaceable(st))
-                        == Some(true)
-                });
-                let Some(pos) = free else {
-                    eprintln!("[carryon] no free spot near {at:?}");
-                    return;
+                let (spot, release) = match set_down(host, dim, at, carry) {
+                    Some(pos) => (pos.map(f64::from), Release::Dropped),
+                    None => (at, Release::Discarded),
                 };
-                let carried = get_str(carry, "block").unwrap_or_default();
-                let Some(state) = reader.block_state_id(&carried) else {
-                    eprintln!("[carryon] unknown carried state {carried}");
-                    return;
-                };
-                let flags = BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS;
-                let r = level.set_block(host, pos, state, flags);
-                if !matches!(r, Ok(true)) {
-                    eprintln!("[carryon] {carried} not set down at {pos:?}: {r:?}");
-                    return;
-                }
-                if let (Some(Tag::Compound(tile)), Some(be)) =
-                    (carry.get(&"tile".into()), host.block_entity(level, pos))
-                {
-                    let _ = be.replace_data(host, tile.clone());
-                }
+                api::released(host, uuid, carry, dim, spot, None, release);
             }
             Some("entity") => {
                 let kind = get_str(carry, "kind").unwrap_or_default();
@@ -1831,7 +1854,9 @@ impl Hooks for Mod {
             .commands
             .push(Command::op("carryon reload", 2).executes(|host, _, _| {
                 if let Err(e) = config::reload(host) {
-                    return Err(Box::new(Text::literal(format!("Carry On reload failed: {e}"))));
+                    return Err(Box::new(Text::literal(format!(
+                        "Carry On reload failed: {e}"
+                    ))));
                 }
                 let done = Text::translate("carryon.commands.reload", Vec::new());
                 let _ = host.commands().feedback(done, true);
