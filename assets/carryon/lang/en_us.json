@@ -20,7 +20,7 @@
   "carryon.config.entity_slowness_multiplier": "Slowness multiplier for mobs",
   "carryon.config.max_entity_stack_limit": "Most mobs in a stack",
   "carryon.config.heavy_tiles": "Blocks with more data slow you more",
-  "carryon.config.pickup_all_blocks": "Carry any block, not just block entities",
+  "carryon.config.pickup_all_blocks": "Pick up plain blocks",
   "carryon.config.slowness_in_creative": "Carrying slows creative players",
   "carryon.config.pickup_hostile_mobs": "Survival players can carry hostile mobs",
   "carryon.config.heavy_entities": "Bigger mobs slow you more",
@@ -34,5 +34,13 @@
   "carryon.config.entity_size_matters_stacking": "A larger mob can't go on a smaller one",
   "carryon.config.pickup_unbreakable_blocks": "Survival players can carry unbreakable blocks",
   "carryon.config.face_player": "Carried blocks face you",
-  "carryon.config.use_scripts": "Use pickup scripts from data packs"
+  "carryon.config.use_scripts": "Use pickup scripts from data packs",
+  "carryon.category.pickup": "What can be picked up",
+  "carryon.config.pickup_block_entities": "Pick up chests and other block entities",
+  "carryon.config.pickup_animals": "Animals that can be picked up",
+  "carryon.config.pickup_animals.all": "All",
+  "carryon.config.pickup_animals.tamed_only": "Tamed only",
+  "carryon.config.pickup_animals.none": "None",
+  "carryon.config.pickup_other_mobs": "Pick up other mobs (villagers, golems...)",
+  "carryon.commands.reload": "Carry On settings and lists reloaded"
 }

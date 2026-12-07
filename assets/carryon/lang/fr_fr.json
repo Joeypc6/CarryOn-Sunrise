@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "Conditions de ramassage de blocs personalisés",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "Conditions de ramassage d'entités personalisés",
   "key.carry.desc": "Saisir",
-  "key.carry.category": "Carry On"
+  "key.carry.category": "Carry On",
+  "carryon.category.pickup": "Ce qui peut être porté",
+  "carryon.config.pickup_block_entities": "Porter les coffres et autres blocs-entités",
+  "carryon.config.pickup_all_blocks": "Porter les blocs simples",
+  "carryon.config.pickup_animals": "Animaux que l'on peut porter",
+  "carryon.config.pickup_animals.all": "Tous",
+  "carryon.config.pickup_animals.tamed_only": "Apprivoisés seulement",
+  "carryon.config.pickup_animals.none": "Aucun",
+  "carryon.config.pickup_other_mobs": "Porter les autres créatures (villageois, golems...)",
+  "carryon.commands.reload": "Paramètres et listes de Carry On rechargés"
 }

@@ -21,7 +21,7 @@
 //!
 //! The options are `config.rs`: switches and numbers are mod settings, the lists are text files in
 //! `config/carryon/`. The carry key is a Controls binding (left shift unless rebound) the client reports to the server;
-//! `/carryon debug|clear|place` are the original's commands.
+//! `/carryon debug|clear|place` are the original's commands; `/carryon reload` rereads the options.
 //! - Pickup scripts (`scripts.rs`, `common/scripting`): with `use_scripts` on, a data pack's
 //!   `carryon/scripts/*.json` may match a block or mob, skip checks, add conditions on the player, run commands
 //!   on pickup, each carried tick and placement, and change how the carried thing is drawn.
@@ -54,7 +54,7 @@ use mod_api::{
     HudMode, HumanoidPart, IPayloadContext, IPayloadHandler, Identifier, InteractionResult,
     ItemDisplayContext, ItemKey, ItemStack, KeyRegistration, LeftClickBlockEvent, LivingDeathEvent,
     LivingIncomingDamageEvent, LivingModelPosedEvent, LivingRef, LoopContext, MainHand,
-    MobCategory, MouseScrollingEvent, PartPose, PayloadBytes, PayloadHandleError, PayloadId,
+    MouseScrollingEvent, PartPose, PayloadBytes, PayloadHandleError, PayloadId,
     PlacementContext, PlacementSource, PlayerRef, PlayerSwitchHotbarSlotPreEvent,
     RegisterCommandsEvent, Registrar, RegistrationContext, ReloadContext, RemovalReason,
     RenderGuiPostEvent, RenderHandEvent, RenderPlayerPostEvent, RightClickBlockEvent, ServerHost,
@@ -62,7 +62,7 @@ use mod_api::{
 };
 
 use api::Release;
-use config::{Lists, Settings, permitted};
+use config::{Category, EntityCase, Lists, Settings, listed, permitted};
 
 const CHANNEL: &str = "carryon:carried";
 const KEY_CHANNEL: &str = "carryon:key";
@@ -729,11 +729,6 @@ fn let_go(
     true
 }
 
-/// A pickup script, a listener or a baby passes a mob the entity lists refuse.
-fn past_lists(listed: bool, overrides: bool, allow: bool, baby: bool) -> bool {
-    listed || overrides || allow || baby
-}
-
 fn hands_empty(host: &dyn Host, player: PlayerRef) -> bool {
     let living = LivingRef::new(player.entity());
     [Hand::Main, Hand::Off].into_iter().all(|h| {
@@ -944,7 +939,7 @@ impl Mod {
         {
             return None;
         }
-        if be.is_none() && !overrides && !cfg.pickup_all_blocks {
+        if !overrides && !cfg.picks_up_block(be.is_some()) {
             return None;
         }
         // A locked container stays.
@@ -1083,15 +1078,22 @@ impl Mod {
             .as_ref()
             .and_then(|n| get_int(n, "Age"))
             .is_some_and(|age| age < 0);
-        let listed = permitted(
-            &kind,
-            cfg.whitelist_entities,
-            &lists.allowed_entities,
-            &lists.forbidden_entities,
-            &|tag| reader.entity_type_in_tag(&kind, tag),
+        let in_tag = |tag: &str| reader.entity_type_in_tag(&kind, tag);
+        let owner = nbt.as_ref().and_then(|n| uuid_of(n.get(&"Owner".into())));
+        let tame = matches!(
+            nbt.as_ref().and_then(|n| n.get(&"Tame".into())),
+            Some(Tag::Byte(1))
         );
-        // A baby can be carried though the grown mob is not allowed.
-        if !past_lists(listed, overrides, allow, cfg.allow_babies && baby) {
+        let creative = creative(reader, player);
+        if !cfg.picks_up_entity(&EntityCase {
+            category: Category::of(&kind, e.classification(reader)),
+            denied: listed(&kind, &lists.forbidden_entities, &in_tag),
+            allow_listed: listed(&kind, &lists.allowed_entities, &in_tag),
+            forced: allow || overrides,
+            baby,
+            tamed: owner.is_some() || tame,
+            creative,
+        }) {
             return None;
         }
         let at = e.position(reader)?;
@@ -1104,14 +1106,7 @@ impl Mod {
         ) {
             return None;
         }
-        if !creative(reader, player) {
-            if !overrides
-                && !allow
-                && !cfg.pickup_hostile
-                && e.classification(reader) == Some(MobCategory::Monster)
-            {
-                return None;
-            }
+        if !creative {
             let scale = scale_of(reader, player, &cfg);
             if let Some([w, h]) = e.dimensions(reader)
                 && (cfg.max_entity_width < w * scale || cfg.max_entity_height < h * scale)
@@ -1120,7 +1115,6 @@ impl Mod {
             }
         }
         // Someone else's pet stays.
-        let owner = nbt.and_then(|n| uuid_of(n.get(&"Owner".into())));
         if owner.is_some_and(|o| o != player.uuid()) {
             return None;
         }
@@ -1777,8 +1771,8 @@ impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         let descriptor = AttachmentDescriptor::new("carryon:carry", Compound::new)
             .serialize(AttachmentCodec {
-                encode: |c| Ok(c.clone()),
-                decode: |c| Ok(c.clone()),
+                encode: |c, _| Ok(Some(c.clone())),
+                decode: |c, _| Ok(c.clone()),
             })
             .copy_on_death();
         match r.register_attachment_type(descriptor) {
@@ -1832,6 +1826,16 @@ impl Hooks for Mod {
                     let _ = host.commands().feedback(Text::literal(line.clone()), false);
                 }
                 Ok(i32::from(!lines.is_empty()))
+            }));
+        event
+            .commands
+            .push(Command::op("carryon reload", 2).executes(|host, _, _| {
+                if let Err(e) = config::reload(host) {
+                    return Err(Box::new(Text::literal(format!("Carry On reload failed: {e}"))));
+                }
+                let done = Text::translate("carryon.commands.reload", Vec::new());
+                let _ = host.commands().feedback(done, true);
+                Ok(1)
             }));
         for (usage, level, place) in [
             ("carryon clear", 0, false),

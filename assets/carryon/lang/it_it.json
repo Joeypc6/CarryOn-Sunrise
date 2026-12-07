@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "Condizioni di prelievo blocco personalizzate",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "Condizioni di prelievo entità personalizzate",
   "key.carry.desc": "Afferra",
-  "key.carry.category": "Carry On Mod"
+  "key.carry.category": "Carry On Mod",
+  "carryon.category.pickup": "Cosa si può raccogliere",
+  "carryon.config.pickup_block_entities": "Raccogli bauli e altre entità blocco",
+  "carryon.config.pickup_all_blocks": "Raccogli blocchi semplici",
+  "carryon.config.pickup_animals": "Animali che si possono raccogliere",
+  "carryon.config.pickup_animals.all": "Tutti",
+  "carryon.config.pickup_animals.tamed_only": "Solo addomesticati",
+  "carryon.config.pickup_animals.none": "Nessuno",
+  "carryon.config.pickup_other_mobs": "Raccogli altre creature (villici, golem...)",
+  "carryon.commands.reload": "Impostazioni ed elenchi di Carry On ricaricati"
 }

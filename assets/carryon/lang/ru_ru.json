@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "Пользовательские условия поднятия блока",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "Пользовательские условия поднятия сущности",
   "key.carry.desc": "Поднять",
-  "key.carry.category": "Carry On"
+  "key.carry.category": "Carry On",
+  "carryon.category.pickup": "Что можно поднимать",
+  "carryon.config.pickup_block_entities": "Поднимать сундуки и другие блок-сущности",
+  "carryon.config.pickup_all_blocks": "Поднимать обычные блоки",
+  "carryon.config.pickup_animals": "Каких животных можно поднимать",
+  "carryon.config.pickup_animals.all": "Всех",
+  "carryon.config.pickup_animals.tamed_only": "Только приручённых",
+  "carryon.config.pickup_animals.none": "Никаких",
+  "carryon.config.pickup_other_mobs": "Поднимать прочих мобов (жителей, големов...)",
+  "carryon.commands.reload": "Настройки и списки Carry On перезагружены"
 }

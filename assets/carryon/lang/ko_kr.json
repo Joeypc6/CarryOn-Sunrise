@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "커스텀 블록 들기 컨디션",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "커스텀 엔티티 들기 컨디션",
   "key.carry.desc": "들고 나르기",
-  "key.carry.category": "Carry On"
+  "key.carry.category": "Carry On",
+  "carryon.category.pickup": "들 수 있는 것",
+  "carryon.config.pickup_block_entities": "상자 및 기타 블록 엔티티 들기",
+  "carryon.config.pickup_all_blocks": "일반 블록 들기",
+  "carryon.config.pickup_animals": "들 수 있는 동물",
+  "carryon.config.pickup_animals.all": "모두",
+  "carryon.config.pickup_animals.tamed_only": "길들인 동물만",
+  "carryon.config.pickup_animals.none": "없음",
+  "carryon.config.pickup_other_mobs": "기타 몹 들기 (주민, 골렘 등)",
+  "carryon.commands.reload": "Carry On 설정과 목록을 다시 불러왔습니다"
 }

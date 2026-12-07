@@ -1,8 +1,12 @@
-# Carry On for Sunrise
+# <img src="icon.png" alt="" width="48" height="48" align="top"> Carry On for Sunrise
 
 Hold the carry key and right-click with empty hands to pick up chests, other block entities and small mobs, and carry them.
 
-A port of [Carry On](https://github.com/Tschipp/CarryOn) by Tschipp, Purplicious_Cow and cy4n to [Sunrise](https://playsunrise.net) (Minecraft Java 26.3), written in Rust on Sunrise's mod API.
+A port of [Carry On](https://github.com/Tschipp/CarryOn) by Tschipp, Purplicious_Cow and cy4n to [Sunrise](https://playsunrise.net) (Minecraft Java 26.3), written in Rust on Sunrise's mod API. Maintained by Joeypc6 after arismoko.
+
+| Carrying a chest | Carrying a wolf |
+| --- | --- |
+| ![A player carrying a chest](docs/screenshots/carry-chest.png) | ![A player carrying a wolf](docs/screenshots/carry-mob.png) |
 
 ## What it does
 
@@ -16,20 +20,40 @@ A port of [Carry On](https://github.com/Tschipp/CarryOn) by Tschipp, Purplicious
 - Pickup scripts: with "Use pickup scripts" on, data packs can add `carryon/scripts/*.json` files in the original's format to match blocks or mobs, skip checks, require advancements, experience, game modes, scores, places or effects, run commands on pickup, while carrying and on placement, and change how the carried thing is drawn.
 - `/carryon debug` shows what you carry, `/carryon clear` drops it from your hands, and operators can `clear` or `place` for chosen players.
 
+## What can be picked up
+
+The server decides, on the mod's settings page under **What can be picked up**. Changes apply at once.
+
+| Setting | Default | Covers |
+| --- | --- | --- |
+| `pickup_block_entities` | on | Chests, furnaces and other block entities |
+| `pickup_all_blocks` | off | Plain blocks |
+| `pickup_animals` | all | Animals: `all`, `tamed_only` (yours by vanilla ownership: tamed wolves, cats, parrots, horses...) or `none` |
+| `pickup_hostile_mobs` | off | Hostile mobs, for survival players; creative players always can, and size limits skip them too |
+| `pickup_other_mobs` | on | Villagers, wandering traders, golems and everything else |
+
+Two lists in `config/carryon/` override the mob switches:
+
+- `forbidden_entities.txt`: never picked up. It beats everything: the switches, the allow list, other mods, pickup scripts and creative mode.
+- `allowed_entities.txt`: picked up even when their category is off (with `use_whitelist_entities` on, nothing else is). Size, reach and pet ownership still apply.
+
+After editing a list or a settings file (`sunrise-mods/.sunrise-mod-data/carryon/<setting>`) by hand, an operator runs `/carryon reload`. No restart is needed.
+
 ## For other mods
 
 Server-side events in `carryon::api`, for entities only (not blocks). With no listener nothing changes. A mod depends on them with `carryon = { version = "^0.6", optional = true }` in its `sunrise-mod.toml`.
 
-- `EntityPickupEvent` (`carryon:entity_pickup`): a player may be about to pick up a mob. Cancel it to refuse, or set `allow` to skip the entity lists and the hostile-mob rule (reach, size and pet ownership still apply). It is posted at the click and again at the pickup, so only decide here.
+- `EntityPickupEvent` (`carryon:entity_pickup`): a player may be about to pick up a mob. Cancel it to refuse, or set `allow` to skip the category switches and the whitelist (the deny list, reach, size and pet ownership still apply). It is posted at the click and again at the pickup, so only decide here.
 - `EntityCaptureEvent` (`carryon:entity_capture`): the pickup is going ahead and the mob's data is not saved yet, so changes made now travel with it.
 - `EntityReleasedEvent` (`carryon:entity_released`): the mob left the player's arms: `Placed` on a block, `Stacked` on a mob, `Dropped` (death, a hit, `/carryon place`) or `Discarded` (`/carryon clear`, or a drop that could not summon it).
 
 ## Differences from the original
 
-- Players can't be picked up ([sunrise-org/sunrise#5276](https://github.com/sunrise-org/sunrise/issues/5276)).
+- Players can't be picked up, so there is no player switch ([sunrise-org/sunrise#5276](https://github.com/sunrise-org/sunrise/issues/5276)).
 - A script's arm rotations are read but not applied: carrying arms are always held forward.
 - Game Stages pickup conditions have no effect, as in the original without Game Stages, and there are no model overrides yet.
 - A script naming a mob type matches that type; the original's comparison never matched one.
+- The forbidden entity list also stops babies (`allow_babies`) and pickup scripts.
 - A carried mob is shown over the hotbar in first person rather than in your arms, and as its spawn egg on other players ([sunrise-org/sunrise#5275](https://github.com/sunrise-org/sunrise/issues/5275)).
 - Each side reads its own lists; the server's decide what can be picked up ([sunrise-org/sunrise#1216](https://github.com/sunrise-org/sunrise/issues/1216)).
 

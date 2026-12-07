@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "Customizar condiciones para recoger bloques",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "Customizar condiciones para recoger entidades",
   "key.carry.desc": "Agarrar",
-  "key.carry.category": "Carry On"
+  "key.carry.category": "Carry On",
+  "carryon.category.pickup": "Qué se puede recoger",
+  "carryon.config.pickup_block_entities": "Recoger cofres y otras entidades de bloque",
+  "carryon.config.pickup_all_blocks": "Recoger bloques simples",
+  "carryon.config.pickup_animals": "Animales que se pueden recoger",
+  "carryon.config.pickup_animals.all": "Todos",
+  "carryon.config.pickup_animals.tamed_only": "Solo domesticados",
+  "carryon.config.pickup_animals.none": "Ninguno",
+  "carryon.config.pickup_other_mobs": "Recoger otras criaturas (aldeanos, gólems...)",
+  "carryon.commands.reload": "Ajustes y listas de Carry On recargados"
 }

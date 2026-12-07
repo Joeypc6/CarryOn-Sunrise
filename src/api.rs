@@ -12,7 +12,7 @@ pub struct EntityPickupEvent {
     pub player: u128,
     pub entity: EntityRef,
     pub kind: String,
-    /// Skips Carry On's entity lists and hostile-mob rule; reach, size and pet ownership still apply.
+    /// Skips the category switches and the whitelist; the deny list, reach, size and pet ownership still apply.
     pub allow: bool,
     /// Refuses the pickup, in creative too.
     pub cancelled: bool,
@@ -122,7 +122,8 @@ mod tests {
     use mod_api::{Flow, Hooks, ModEntry, Mods, ServerHost};
 
     use super::*;
-    use crate::{Mod, config::permitted, let_go, past_lists, set_carry};
+    use crate::config::{Category, EntityCase, Settings};
+    use crate::{Mod, let_go, set_carry};
 
     type Heard = Arc<Mutex<Vec<(Release, Option<u128>, String)>>>;
 
@@ -186,18 +187,25 @@ mod tests {
         c
     }
 
+    /// A hostile mob under the default settings: refused unless a listener forces it.
+    fn hostile(forced: bool, denied: bool) -> bool {
+        Settings::from_values(|_| None).picks_up_entity(&EntityCase {
+            category: Category::Hostile,
+            denied,
+            allow_listed: false,
+            forced,
+            baby: false,
+            tamed: false,
+            creative: false,
+        })
+    }
+
     #[test]
-    fn with_no_listener_the_lists_decide_as_before() {
+    fn with_no_listener_the_settings_decide() {
         let mut host = FakeHost::new();
         host.join(42, 4);
         assert_eq!(ask(&mut host), Some(false));
-        for bits in 0..8 {
-            let [listed, overrides, baby] = [1, 2, 4].map(|b| bits & b != 0);
-            assert_eq!(
-                past_lists(listed, overrides, false, baby),
-                listed || overrides || baby
-            );
-        }
+        assert!(!hostile(false, false));
     }
 
     #[test]
@@ -211,16 +219,15 @@ mod tests {
     }
 
     #[test]
-    fn an_allowing_listener_passes_a_denied_entity() {
+    fn an_allowing_listener_passes_an_off_category_but_not_the_deny_list() {
         let listener = Listener {
             allow: true,
             ..Listener::default()
         };
-        let denied = vec!["minecraft:ghast".to_owned()];
-        let listed = permitted("minecraft:ghast", false, &[], &denied, &|_| false);
-        assert!(!past_lists(listed, false, false, false));
         hearing(listener, |host| {
-            assert!(past_lists(listed, false, ask(host).unwrap(), false));
+            let allow = ask(host).unwrap();
+            assert!(hostile(allow, false));
+            assert!(!hostile(allow, true));
         });
     }
 

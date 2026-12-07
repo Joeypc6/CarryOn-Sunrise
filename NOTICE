@@ -11,4 +11,6 @@ LICENSE is the original's LICENSE_carryon (GNU LGPL v3); COPYING is the GNU GPL 
 
 Ported to Sunrise by arismoko, on Sunrise's mod API, under the same licence.
 
-Modified by Joeypc6 (2026-12-07): added events for other mods (src/api.rs), under the same licence.
+Maintained by Joeypc6 after arismoko.
+Modified by Joeypc6, 2026-12-07: events for other mods (src/api.rs), pickup category settings, /carryon reload
+and the pin to a newer Sunrise build, under the same licence.

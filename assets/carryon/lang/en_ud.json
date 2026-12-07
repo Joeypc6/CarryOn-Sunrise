@@ -10,5 +10,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "suoᴉʇᴉpuoƆ dnʞɔᴉԀ ʞɔoꞁᗺ ɯoʇsnƆ",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "suoᴉʇᴉpuoƆ dnʞɔᴉԀ ʎʇᴉʇuƎ ɯoʇsnƆ",
   "key.carry.desc": "ʎɹɹɐƆ",
-  "key.carry.category": "uO ʎɹɹɐƆ"
+  "key.carry.category": "uO ʎɹɹɐƆ",
+  "carryon.category.pickup": "dn pǝʞɔᴉd ǝq uɐɔ ʇɐɥM",
+  "carryon.config.pickup_block_entities": "sǝᴉʇᴉʇuǝ ʞɔoꞁq ɹǝɥʇo puɐ sʇsǝɥɔ dn ʞɔᴉԀ",
+  "carryon.config.pickup_all_blocks": "sʞɔoꞁq uᴉɐꞁd dn ʞɔᴉԀ",
+  "carryon.config.pickup_animals": "dn pǝʞɔᴉd ǝq uɐɔ ʇɐɥʇ sꞁɐɯᴉuⱯ",
+  "carryon.config.pickup_animals.all": "ꞁꞁⱯ",
+  "carryon.config.pickup_animals.tamed_only": "ʎꞁuo pǝɯɐ⟘",
+  "carryon.config.pickup_animals.none": "ǝuoN",
+  "carryon.config.pickup_other_mobs": "(˙˙˙sɯǝꞁoɓ 'sɹǝɓɐꞁꞁᴉʌ) sqoɯ ɹǝɥʇo dn ʞɔᴉԀ",
+  "carryon.commands.reload": "pǝpɐoꞁǝɹ sʇsᴉꞁ puɐ sɓuᴉʇʇǝs uO ʎɹɹɐƆ"
 }

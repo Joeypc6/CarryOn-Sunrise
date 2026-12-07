@@ -11,5 +11,14 @@
   "carryon.category.custompickupconditions.custompickupconditionsblocks": "Özel Blok Alma Durumları",
   "carryon.category.custompickupconditions.custompickupconditionsentities": "Özel Varlık Alma Durumları",
   "key.carry.desc": "Taşı Taşı",
-  "key.carry.category": "Taşımaya Devam Et"
+  "key.carry.category": "Taşımaya Devam Et",
+  "carryon.category.pickup": "Neler alınabilir",
+  "carryon.config.pickup_block_entities": "Sandıkları ve diğer blok varlıklarını al",
+  "carryon.config.pickup_all_blocks": "Düz blokları al",
+  "carryon.config.pickup_animals": "Alınabilecek hayvanlar",
+  "carryon.config.pickup_animals.all": "Tümü",
+  "carryon.config.pickup_animals.tamed_only": "Yalnızca evcil",
+  "carryon.config.pickup_animals.none": "Hiçbiri",
+  "carryon.config.pickup_other_mobs": "Diğer yaratıkları al (köylüler, golemler...)",
+  "carryon.commands.reload": "Carry On ayarları ve listeleri yeniden yüklendi"
 }
