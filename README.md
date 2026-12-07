@@ -16,6 +16,14 @@ A port of [Carry On](https://github.com/Tschipp/CarryOn) by Tschipp, Purplicious
 - Pickup scripts: with "Use pickup scripts" on, data packs can add `carryon/scripts/*.json` files in the original's format to match blocks or mobs, skip checks, require advancements, experience, game modes, scores, places or effects, run commands on pickup, while carrying and on placement, and change how the carried thing is drawn.
 - `/carryon debug` shows what you carry, `/carryon clear` drops it from your hands, and operators can `clear` or `place` for chosen players.
 
+## For other mods
+
+Server-side events in `carryon::api`, for entities only (not blocks). With no listener nothing changes. A mod depends on them with `carryon = { version = "^0.6", optional = true }` in its `sunrise-mod.toml`.
+
+- `EntityPickupEvent` (`carryon:entity_pickup`): a player may be about to pick up a mob. Cancel it to refuse, or set `allow` to skip the entity lists and the hostile-mob rule (reach, size and pet ownership still apply). It is posted at the click and again at the pickup, so only decide here.
+- `EntityCaptureEvent` (`carryon:entity_capture`): the pickup is going ahead and the mob's data is not saved yet, so changes made now travel with it.
+- `EntityReleasedEvent` (`carryon:entity_released`): the mob left the player's arms: `Placed` on a block, `Stacked` on a mob, `Dropped` (death, a hit, `/carryon place`) or `Discarded` (`/carryon clear`, or a drop that could not summon it).
+
 ## Differences from the original
 
 - Players can't be picked up ([sunrise-org/sunrise#5276](https://github.com/sunrise-org/sunrise/issues/5276)).

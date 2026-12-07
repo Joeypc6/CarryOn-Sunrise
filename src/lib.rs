@@ -33,7 +33,10 @@
 //! Not ported: picking up players (a player can't be a vehicle on this engine), a script's arm rotations (read,
 //! not applied), Game Stages pickup conditions (without Game Stages the original passes them all), the model
 //! overrides.
+//!
+//! Other mods follow entity pickups and releases through the events in `api`.
 
+pub mod api;
 mod config;
 mod scripts;
 
@@ -58,6 +61,7 @@ use mod_api::{
     ServerTickEvent, ServerTickPhase, SoundSource, Tag, Text,
 };
 
+use api::Release;
 use config::{Lists, Settings, permitted};
 
 const CHANNEL: &str = "carryon:carried";
@@ -535,6 +539,7 @@ enum Job {
     },
     /// Set down what a dead player carried, where they died.
     Drop {
+        uuid: u128,
         dim: String,
         at: [f64; 3],
         carry: Compound,
@@ -696,6 +701,37 @@ fn set_carry(host: &mut dyn ServerHost, uuid: u128, c: Compound) -> bool {
             false
         }
     }
+}
+
+/// `/carryon clear` and `place`: `false` when the player carried nothing.
+fn let_go(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    at: Option<[f64; 3]>,
+    dim: Option<String>,
+    place: bool,
+) -> bool {
+    let carry = carry_of(host, uuid);
+    if carry.is_empty() {
+        return false;
+    }
+    let cleared = set_carry(host, uuid, Compound::new());
+    match (at, dim) {
+        (Some(at), Some(dim)) if place => {
+            Mod::default().drop_carried(host, uuid, &dim, at, &carry);
+        }
+        (at, dim) if cleared => {
+            let (dim, at) = (dim.unwrap_or_default(), at.unwrap_or_default());
+            api::released(host, uuid, &carry, &dim, at, None, Release::Discarded);
+        }
+        _ => {}
+    }
+    true
+}
+
+/// A pickup script, a listener or a baby passes a mob the entity lists refuse.
+fn past_lists(listed: bool, overrides: bool, allow: bool, baby: bool) -> bool {
+    listed || overrides || allow || baby
 }
 
 fn hands_empty(host: &dyn Host, player: PlayerRef) -> bool {
@@ -1012,14 +1048,15 @@ impl Mod {
         player: PlayerRef,
         e: EntityRef,
     ) -> Option<Option<Arc<scripts::Script>>> {
+        let kind = entity_kind(&*host, e);
+        if kind.is_empty() || kind == "minecraft:player" {
+            return None;
+        }
+        let allow = api::ask_pickup(host, player.uuid(), e, &kind)?;
         let nbt = e.nbt(host);
         let reader: &dyn ServerHost = &*host;
         let cfg = Settings::read(reader);
         let lists = Lists::get(reader);
-        let kind = entity_kind(reader, e);
-        if kind.is_empty() || kind == "minecraft:player" {
-            return None;
-        }
         let script = if cfg.use_scripts {
             let mut data = nbt.clone().unwrap_or_default();
             data.insert("id".into(), s(&kind));
@@ -1046,7 +1083,7 @@ impl Mod {
             .as_ref()
             .and_then(|n| get_int(n, "Age"))
             .is_some_and(|age| age < 0);
-        let allowed = permitted(
+        let listed = permitted(
             &kind,
             cfg.whitelist_entities,
             &lists.allowed_entities,
@@ -1054,7 +1091,7 @@ impl Mod {
             &|tag| reader.entity_type_in_tag(&kind, tag),
         );
         // A baby can be carried though the grown mob is not allowed.
-        if !allowed && !overrides && !(cfg.allow_babies && baby) {
+        if !past_lists(listed, overrides, allow, cfg.allow_babies && baby) {
             return None;
         }
         let at = e.position(reader)?;
@@ -1069,6 +1106,7 @@ impl Mod {
         }
         if !creative(reader, player) {
             if !overrides
+                && !allow
                 && !cfg.pickup_hostile
                 && e.classification(reader) == Some(MobCategory::Monster)
             {
@@ -1110,8 +1148,9 @@ impl Mod {
         let Some(script) = Self::entity_pickable(host, player, e) else {
             return;
         };
+        let kind = entity_kind(&*host, e);
+        api::capture(host, uuid, e, &kind);
         let reader: &dyn ServerHost = &*host;
-        let kind = entity_kind(reader, e);
         let [w, h] = e.dimensions(reader).unwrap_or([0.6, 0.6]);
         let slot = player.selected_slot(reader).unwrap_or(0) as i32;
         e.detach_leash(host, true);
@@ -1299,11 +1338,13 @@ impl Mod {
                 let summoned = host
                     .level(dim)
                     .map(|level| level.summon(host, &kind, at, data));
-                if !matches!(summoned, Some(Ok(Some(_)))) {
+                let Some(Ok(Some(entity))) = summoned else {
                     eprintln!("[carryon] {kind} not summoned at {at:?}");
                     return fail(host);
-                }
+                };
                 set_carry(host, uuid, Compound::new());
+                let release = Release::Placed { clicked, face };
+                api::released(host, uuid, &carry, dim, at, Some(entity), release);
             }
             _ => {}
         }
@@ -1396,6 +1437,7 @@ impl Mod {
         let _ = e.start_riding(host, top, true);
         scripts::run(host, player, &script_part(&carry, "place"));
         set_carry(host, uuid, Compound::new());
+        api::released(host, uuid, &carry, &dim, at, Some(e), Release::Stacked);
         if let Some(ent) = host.player(uuid).map(|p| p.entity()) {
             ent.play_sound(host, "minecraft:entity.horse.saddle", 0.5, 1.5);
         }
@@ -1403,10 +1445,17 @@ impl Mod {
 
     /// PlacementHandler.placeCarried at death: the block at the nearest free spot (the jar looks 15 blocks
     /// around), the mob where the player died.
-    fn drop_carried(&self, host: &mut dyn ServerHost, dim: &str, at: [f64; 3], carry: &Compound) {
-        let Some(level) = host.level(dim) else { return };
+    fn drop_carried(
+        &self,
+        host: &mut dyn ServerHost,
+        uuid: u128,
+        dim: &str,
+        at: [f64; 3],
+        carry: &Compound,
+    ) {
         match get_str(carry, "type").as_deref() {
             Some("block") => {
+                let Some(level) = host.level(dim) else { return };
                 let reader: &dyn ServerHost = &*host;
                 let base = at.map(|v| v.floor() as i32);
                 let mut spots = Vec::new();
@@ -1449,11 +1498,17 @@ impl Mod {
             }
             Some("entity") => {
                 let kind = get_str(carry, "kind").unwrap_or_default();
-                if let Some(Tag::Compound(data)) = carry.get(&"entity".into())
-                    && let Some(level) = host.level(dim)
-                {
-                    let _ = level.summon(host, &kind, at, data.clone());
-                }
+                let summoned = match (carry.get(&"entity".into()), host.level(dim)) {
+                    (Some(Tag::Compound(data)), Some(level)) => {
+                        level.summon(host, &kind, at, data.clone()).ok().flatten()
+                    }
+                    _ => None,
+                };
+                let release = match summoned {
+                    Some(_) => Release::Dropped,
+                    None => Release::Discarded,
+                };
+                api::released(host, uuid, carry, dim, at, summoned, release);
             }
             _ => {}
         }
@@ -1470,7 +1525,12 @@ impl Mod {
                 face,
             } => self.place(host, uuid, &dim, pos, face),
             Job::Stack { uuid, target } => self.stack(host, uuid, target),
-            Job::Drop { dim, at, carry } => self.drop_carried(host, &dim, at, &carry),
+            Job::Drop {
+                uuid,
+                dim,
+                at,
+                carry,
+            } => self.drop_carried(host, uuid, &dim, at, &carry),
         }
     }
 
@@ -1787,17 +1847,10 @@ impl Hooks for Mod {
                     };
                     let mut done = 0;
                     for player in targets {
-                        let carry = carry_of(host, player.uuid());
-                        if carry.is_empty() {
-                            continue;
-                        }
                         let reader: &dyn ServerHost = &*host;
-                        let spot = (player.entity().position(reader), player.dimension(reader));
-                        set_carry(host, player.uuid(), Compound::new());
-                        if let (true, (Some(at), Some(dim))) = (place, spot) {
-                            Mod::default().drop_carried(host, &dim.to_string(), at, &carry);
-                        }
-                        done += 1;
+                        let at = player.entity().position(reader);
+                        let dim = player.dimension(reader).map(|d| d.to_string());
+                        done += i32::from(let_go(host, player.uuid(), at, dim, place));
                     }
                     Ok(done)
                 }),
@@ -1841,6 +1894,7 @@ impl Hooks for Mod {
                 if !carry.is_empty() {
                     set_carry(host, uuid, Compound::new());
                     self.queue(Job::Drop {
+                        uuid,
                         dim: dim.to_string(),
                         at,
                         carry,
@@ -2043,6 +2097,7 @@ impl Hooks for Mod {
         };
         set_carry(host, uuid, Compound::new());
         self.queue(Job::Drop {
+            uuid,
             dim: dim.to_string(),
             at,
             carry,

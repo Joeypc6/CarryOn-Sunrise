@@ -10,3 +10,5 @@ content (items, blocks, textures, models, data) is carried over from the origina
 LICENSE is the original's LICENSE_carryon (GNU LGPL v3); COPYING is the GNU GPL v3 text the LGPL builds on.
 
 Ported to Sunrise by arismoko, on Sunrise's mod API, under the same licence.
+
+Modified by Joeypc6 (2026-12-07): added events for other mods (src/api.rs), under the same licence.
