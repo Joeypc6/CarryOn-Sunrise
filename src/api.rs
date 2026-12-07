@@ -174,13 +174,14 @@ pub(crate) fn released(
         Some("entity") => {}
         Some("block") => {
             let (block, _) = parse_state(&get_str(carry, "block").unwrap_or_default());
-            return host.post(&mut BlockReleasedEvent {
+            host.post(&mut BlockReleasedEvent {
                 player,
                 dimension: dimension.to_owned(),
                 block,
                 pos: pos.map(|v| v.floor() as i32),
                 release,
             });
+            return;
         }
         _ => return,
     }
