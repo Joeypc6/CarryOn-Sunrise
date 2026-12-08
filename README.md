@@ -6,7 +6,7 @@ A port of [Carry On](https://github.com/Tschipp/CarryOn) by Tschipp, Purplicious
 
 | Carrying a chest | Carrying a wolf |
 | --- | --- |
-| ![A player carrying a chest](page/carry-chest.png) | ![A player carrying a wolf](page/carry-mob.png) |
+| ![A player carrying a chest](page/carry-chest.jpg) | ![A carried wolf shown above the hotbar](page/carry-mob.jpg) |
 
 ## What it does
 

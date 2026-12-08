@@ -30,9 +30,9 @@ Differences from the original:
 categories = ["utility", "game-mechanics"]
 
 [[screenshots]]
-path = "page/carry-chest.png"
+path = "page/carry-chest.jpg"
 caption = "Carrying a chest."
 
 [[screenshots]]
-path = "page/carry-mob.png"
-caption = "Carrying a tamed wolf."
+path = "page/carry-mob.jpg"
+caption = "Carrying a tamed wolf: in first person it shows above the hotbar."
